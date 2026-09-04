@@ -89,12 +89,17 @@ describe('App', () => {
     render(<App />)
     const ledger = screen.getByRole('button', { name: '雾蓝账页' })
     const glass = screen.getByRole('button', { name: '流光雾镜' })
+    const xai = screen.getByRole('button', { name: 'X AI' })
     expect(ledger).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement).toHaveAttribute('data-theme', 'ledger')
     fireEvent.click(glass)
     expect(glass).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement).toHaveAttribute('data-theme', 'glass')
     expect(window.localStorage.getItem('ledger-pilot-theme')).toBe('glass')
+    fireEvent.click(xai)
+    expect(xai).toHaveAttribute('aria-pressed', 'true')
+    expect(document.documentElement).toHaveAttribute('data-theme', 'xai')
+    expect(window.localStorage.getItem('ledger-pilot-theme')).toBe('xai')
   })
 
   it('启动时恢复上次选择的流光雾镜', () => {
@@ -102,6 +107,13 @@ describe('App', () => {
     render(<App />)
     expect(screen.getByRole('button', { name: '流光雾镜' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement).toHaveAttribute('data-theme', 'glass')
+  })
+
+  it('启动时恢复上次选择的 X AI', () => {
+    window.localStorage.setItem('ledger-pilot-theme', 'xai')
+    render(<App />)
+    expect(screen.getByRole('button', { name: 'X AI' })).toHaveAttribute('aria-pressed', 'true')
+    expect(document.documentElement).toHaveAttribute('data-theme', 'xai')
   })
 
   it('选择压缩包时要求输入只用于本次解密的密码', async () => {

@@ -11,12 +11,13 @@ import { defaultOperator, emptyFilter, emptyLabelFilter, filterDescription, filt
 const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' })
 const compactMoney = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 })
 type View = 'dashboard' | 'annotations' | 'labels' | 'rules'
-type Theme = 'ledger' | 'glass'
+type Theme = 'ledger' | 'glass' | 'xai'
 type DashboardMode = DashboardRange['mode']
 const THEME_STORAGE_KEY = 'ledger-pilot-theme'
 const THEME_CHARTS: Record<Theme, { pie: string[]; grid: string; expense: string; expenseFill: string; income: string; net: string }> = {
   ledger: { pie: ['#213640', '#5e7c88', '#94a9ad', '#d29a66', '#c75d50', '#7f6f8d'], grid: '#d5dde0', expense: '#c75d50', expenseFill: '#c75d5022', income: '#526d7b', net: '#7f6f8d' },
   glass: { pie: ['#f0c97a', '#82aee8', '#8ed7bd', '#c19ae8', '#ef8e88', '#8d9ebd'], grid: 'rgba(183, 205, 238, .18)', expense: '#f2c879', expenseFill: 'rgba(242, 200, 121, .18)', income: '#8ed7bd', net: '#c19ae8' },
+  xai: { pie: ['#ff7a17', '#ffc285', '#a0c3ec', '#c4b5fd', '#7c3aed', '#8a8f98'], grid: 'rgba(255, 255, 255, .08)', expense: '#ff7a17', expenseFill: 'rgba(255, 122, 23, .16)', income: '#a0c3ec', net: '#c4b5fd' },
 }
 
 function currentMonth() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}` }
@@ -72,7 +73,10 @@ function TimeRangeSelector({ controls }: { controls: TimeRangeControls }) {
 
 function App() {
   const [view, setView] = useState<View>('dashboard')
-  const [theme, setTheme] = useState<Theme>(() => window.localStorage.getItem(THEME_STORAGE_KEY) === 'glass' ? 'glass' : 'ledger')
+  const [theme, setTheme] = useState<Theme>(() => {
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
+    return stored === 'glass' || stored === 'xai' ? stored : 'ledger'
+  })
   const [trendGranularity, setTrendGranularity] = useState<DashboardGranularity>('day')
   const [data, setData] = useState<DashboardData | null>(null)
   const [heatmaps, setHeatmaps] = useState<HeatmapData | null>(null)
@@ -220,6 +224,7 @@ function App() {
       <div className="theme-switch" role="group" aria-label="选择皮肤">
         <button type="button" aria-pressed={theme === 'ledger'} onClick={() => setTheme('ledger')}>雾蓝账页</button>
         <button type="button" aria-pressed={theme === 'glass'} onClick={() => setTheme('glass')}>流光雾镜</button>
+        <button type="button" aria-pressed={theme === 'xai'} onClick={() => setTheme('xai')}>X AI</button>
       </div>
       <div className="header-note"><span />数据仅存本机</div>
     </header>
@@ -265,7 +270,7 @@ function App() {
       onSubmit={(password) => { const files = pendingArchives; setPendingArchives([]); void handleImport(files, password) }}
     />}
     {manualEntryOpen && <ManualEntryDialog catalog={catalog} onClose={() => setManualEntryOpen(false)} onSaved={handleManualSaved} report={report} />}
-    <footer><span>LEDGER PILOT / V1.10.0</span><p>规则给建议，最终选择由你确认；原始流水永不被标注修改。</p></footer>
+    <footer><span>LEDGER PILOT / V1.10.1</span><p>规则给建议，最终选择由你确认；原始流水永不被标注修改。</p></footer>
   </main>
 }
 
