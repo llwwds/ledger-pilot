@@ -19,7 +19,7 @@ beforeEach(() => {
     }),
   })))
 })
-afterEach(() => { cleanup(); window.localStorage.clear(); delete document.documentElement.dataset.theme })
+afterEach(() => { cleanup(); window.localStorage.clear(); delete document.documentElement.dataset.theme; document.getElementById('ledger-pilot-hermes-fonts')?.remove() })
 
 describe('App', () => {
   it('高级筛选字段注册表完整覆盖清洗后总表 16 个字段', () => {
@@ -100,6 +100,11 @@ describe('App', () => {
     expect(xai).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement).toHaveAttribute('data-theme', 'xai')
     expect(window.localStorage.getItem('ledger-pilot-theme')).toBe('xai')
+    const hermes = screen.getByRole('button', { name: '群青铜版' })
+    fireEvent.click(hermes)
+    expect(hermes).toHaveAttribute('aria-pressed', 'true')
+    expect(document.documentElement).toHaveAttribute('data-theme', 'hermes')
+    expect(window.localStorage.getItem('ledger-pilot-theme')).toBe('hermes')
   })
 
   it('启动时恢复上次选择的流光雾镜', () => {
@@ -114,6 +119,17 @@ describe('App', () => {
     render(<App />)
     expect(screen.getByRole('button', { name: 'X AI' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement).toHaveAttribute('data-theme', 'xai')
+  })
+
+  it('启动时恢复上次选择的群青铜版，其字型只随该皮肤挂载与卸载', () => {
+    window.localStorage.setItem('ledger-pilot-theme', 'hermes')
+    render(<App />)
+    expect(screen.getByRole('button', { name: '群青铜版' })).toHaveAttribute('aria-pressed', 'true')
+    expect(document.documentElement).toHaveAttribute('data-theme', 'hermes')
+    expect(document.getElementById('ledger-pilot-hermes-fonts')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '雾蓝账页' }))
+    expect(document.documentElement).toHaveAttribute('data-theme', 'ledger')
+    expect(document.getElementById('ledger-pilot-hermes-fonts')).toBeNull()
   })
 
   it('选择压缩包时要求输入只用于本次解密的密码', async () => {

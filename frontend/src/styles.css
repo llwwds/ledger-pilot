@@ -65,6 +65,36 @@ body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--fog); t
   --font-display: "Inter", "SF Pro Display", -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: ui-monospace, "Geist Mono", "SFMono-Regular", Menlo, Consolas, monospace;
 }
+
+/* 皮肤：群青铜版 —— 电光群青满铺 + 米白墨色 + 超窄体大写 × 高对比衬线 + 发丝线直角 + 颗粒噪点 */
+:root[data-theme="hermes"] {
+  color-scheme: dark;
+  color: #f2f2f2;
+  background: #0000f2;
+  font-family: "Inter", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ink: #f2f2f2;
+  --ink-soft: #9d9ddb;
+  --paper: #0000a8;
+  --fog: #0000f2;
+  --line: rgba(242, 242, 242, .22);
+  --blue: #fdfdfd;
+  --red: #f0949e;
+  --success: #c9c9ff;
+  --panel: #0000a8;
+  --strong-panel: #fdfdfd;
+  --input: rgba(0, 0, 70, .55);
+  --overlay: rgba(0, 0, 60, .78);
+  --shadow: 0 0 0 rgba(0, 0, 0, 0);
+  --blur: 0px;
+  --font-display: "Barlow Condensed", "Oswald", "Saira Condensed", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-serif: "Instrument Serif", "Playfair Display", "Fraunces", Georgia, "Songti SC", "STSong", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, "PingFang SC", monospace;
+  --hermes-accent: #edff45;
+  --hermes-amber: #ddba7d;
+  --hermes-ink-on-paper: #0000a8;
+  --hermes-hair: rgba(242, 242, 242, .22);
+  --hermes-hair-soft: rgba(242, 242, 242, .12);
+}
 button, input, select, textarea { font: inherit; }
 button { color: inherit; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid rgba(200, 86, 79, .38); outline-offset: 3px; }
@@ -915,8 +945,401 @@ footer span { font-family: "SFMono-Regular", Consolas, monospace; letter-spacing
 :root[data-theme="xai"] .range-month-labels,
 :root[data-theme="xai"] footer span { text-transform: uppercase; }
 
+/* ───────────── 皮肤：群青铜版（Hermes 官网风格：电光群青满铺 / 米白墨色 / 超窄体大写 × 高对比衬线 / 发丝线直角 / 颗粒噪点） ───────────── */
+
+/* 常驻颗粒噪点：把「印刷纸面」垫在整页之上 */
+:root[data-theme="hermes"] body::before {
+  content: "";
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 12.8rem 12.8rem;
+  opacity: .2;
+  mix-blend-mode: overlay;
+}
+
+/* 5px 画框：整页外围一圈浅群青，内容永不贴边 */
+:root[data-theme="hermes"] body::after {
+  content: "";
+  position: fixed;
+  z-index: 95;
+  inset: 0;
+  border: 5px solid #3b3bff;
+  pointer-events: none;
+}
+
+:root[data-theme="hermes"] button:focus-visible,
+:root[data-theme="hermes"] input:focus-visible,
+:root[data-theme="hermes"] select:focus-visible,
+:root[data-theme="hermes"] textarea:focus-visible,
+:root[data-theme="hermes"] a:focus-visible { outline: 2px solid rgba(237, 255, 69, .6); outline-offset: 2px; }
+
+/* 版心与轨道：一律发丝线，不用实心色块分隔 */
+:root[data-theme="hermes"] main { color: var(--ink); }
+:root[data-theme="hermes"] .masthead { border-bottom: .5px solid var(--hermes-hair); }
+:root[data-theme="hermes"] .month-rail { border-bottom: .5px solid var(--hermes-hair); background-image: repeating-linear-gradient(90deg, transparent 0, transparent 23px, rgba(242,242,242,.14) 24px, transparent 25px); }
+:root[data-theme="hermes"] .year-rail { border-bottom: .5px solid var(--hermes-hair); }
+
+/* 字标：直角、去旋转、微型等宽大写 */
+:root[data-theme="hermes"] .brand-mark { transform: none; border: .5px solid rgba(242, 242, 242, .5); color: #fdfdfd; font-family: var(--font-mono); font-size: 13px; letter-spacing: 0; }
+:root[data-theme="hermes"] .brand b { font-family: var(--font-serif); font-size: 20px; font-weight: 400; letter-spacing: .01em; }
+:root[data-theme="hermes"] .brand small { font-family: var(--font-mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
+:root[data-theme="hermes"] .header-note { font-family: var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+:root[data-theme="hermes"] .header-note span { background: var(--hermes-accent); box-shadow: 0 0 0 3px rgba(237, 255, 69, .16); }
+:root[data-theme="hermes"] .main-nav button { font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+:root[data-theme="hermes"] .main-nav button.active { color: var(--ink); font-weight: 400; }
+:root[data-theme="hermes"] .main-nav button.active::after { height: 2px; background: var(--hermes-accent); }
+
+/* 皮肤切换器：去掉胶囊与投影，改为直角 + 发丝线，选中项用「纸面白底 + 蓝墨」 */
+:root[data-theme="hermes"] .theme-switch { border: .5px solid var(--hermes-hair); border-radius: 0; background: transparent; box-shadow: none; }
+:root[data-theme="hermes"] .theme-switch button { min-height: 32px; border-radius: 0; font-family: var(--font-mono); font-size: 9px; letter-spacing: .06em; }
+:root[data-theme="hermes"] .theme-switch button[aria-pressed="true"] { color: #0000f2; background: #fdfdfd; box-shadow: none; }
+
+/* 月份 / 年份轨道：选中项是一块直角白板 */
+:root[data-theme="hermes"] .month-tick span { font-family: var(--font-mono); letter-spacing: .1em; }
+:root[data-theme="hermes"] .month-tick b { font-family: var(--font-display); font-size: 19px; font-weight: 300; font-variant-numeric: tabular-nums; }
+:root[data-theme="hermes"] .month-tick.active { color: #0000f2; }
+:root[data-theme="hermes"] .month-tick.active::before { border-radius: 0; transform: translateX(-50%); background: #fdfdfd; box-shadow: none; }
+:root[data-theme="hermes"] .month-tick.active::after { width: 2px; height: 20px; background: #fdfdfd; }
+:root[data-theme="hermes"] .year-rail strong { font-family: var(--font-display); font-weight: 300; font-variant-numeric: tabular-nums; }
+:root[data-theme="hermes"] .rail-arrow { border: .5px solid var(--hermes-hair); border-radius: 0; background: transparent; color: var(--ink-soft); }
+:root[data-theme="hermes"] .rail-arrow:hover { border-color: var(--ink); color: var(--ink); }
+
+/* 范围与颗粒度切换：直角、发丝线、选中 = 白底蓝字 */
+:root[data-theme="hermes"] .dashboard-range-nav button,
+:root[data-theme="hermes"] .granularity-switch button,
+:root[data-theme="hermes"] .baseline-switch button { border: .5px solid var(--hermes-hair); border-radius: 0; background: transparent; color: var(--ink-soft); font-family: var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+:root[data-theme="hermes"] .dashboard-range-nav button[aria-pressed="true"],
+:root[data-theme="hermes"] .granularity-switch button[aria-pressed="true"],
+:root[data-theme="hermes"] .baseline-switch button[aria-pressed="true"] { color: #0000f2; border-color: #fdfdfd; background: #fdfdfd; }
+
+/* 面板：反色阶面 + 发丝线，无阴影、无模糊 */
+:root[data-theme="hermes"] .summary-strip,
+:root[data-theme="hermes"] .panel,
+:root[data-theme="hermes"] .heatmap-section,
+:root[data-theme="hermes"] .heatmap-card,
+:root[data-theme="hermes"] .ledger-section,
+:root[data-theme="hermes"] .ledger-detail,
+:root[data-theme="hermes"] .annotation-workspace,
+:root[data-theme="hermes"] .label-workbench,
+:root[data-theme="hermes"] .rule-form,
+:root[data-theme="hermes"] .rule-list,
+:root[data-theme="hermes"] .empty-ledger,
+:root[data-theme="hermes"] .custom-range-panel,
+:root[data-theme="hermes"] .queue-count {
+  background: var(--panel);
+  border-color: var(--line);
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-theme="hermes"] .summary-strip article { border-left: .5px solid var(--line); }
+:root[data-theme="hermes"] .panel-heading span { border: .5px solid var(--hermes-hair); }
+:root[data-theme="hermes"] .label-workbench > * { border-right-color: var(--hermes-hair-soft); }
+:root[data-theme="hermes"] .dimension-pane form { border-top: .5px solid var(--hermes-hair); }
+
+/* 弹窗：白底蓝字的页头（反色纸面）+ 深蓝正文 */
+:root[data-theme="hermes"] .advanced-filter-panel,
+:root[data-theme="hermes"] .label-filter-panel,
+:root[data-theme="hermes"] .annotation-dialog,
+:root[data-theme="hermes"] .manual-dialog,
+:root[data-theme="hermes"] .label-dialog,
+:root[data-theme="hermes"] .password-dialog,
+:root[data-theme="hermes"] .rule-label-picker { border: .5px solid var(--hermes-hair); border-radius: 0; box-shadow: none; }
+:root[data-theme="hermes"] .modal-backdrop,
+:root[data-theme="hermes"] .advanced-filter-backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="hermes"] .annotation-dialog > header,
+:root[data-theme="hermes"] .manual-dialog > header,
+:root[data-theme="hermes"] .label-dialog > header,
+:root[data-theme="hermes"] .password-dialog > header,
+:root[data-theme="hermes"] .rule-label-picker > header { border-bottom: .5px solid rgba(0, 0, 242, .22); }
+:root[data-theme="hermes"] .annotation-dialog header p:last-child,
+:root[data-theme="hermes"] .manual-dialog header p:last-child,
+:root[data-theme="hermes"] .label-dialog header p:last-child,
+:root[data-theme="hermes"] .rule-label-picker header p:last-child { color: #616191; }
+:root[data-theme="hermes"] .annotation-dialog .eyebrow,
+:root[data-theme="hermes"] .manual-dialog .eyebrow,
+:root[data-theme="hermes"] .label-dialog .eyebrow,
+:root[data-theme="hermes"] .password-dialog .eyebrow,
+:root[data-theme="hermes"] .rule-label-picker .eyebrow { color: #0000f2 !important; }
+:root[data-theme="hermes"] .close-button { color: #0000f2; }
+:root[data-theme="hermes"] .annotation-dialog > .dialog-actions { border-top: .5px solid var(--hermes-hair); }
+:root[data-theme="hermes"] .rule-label-picker > footer { border-top: .5px solid var(--hermes-hair); }
+:root[data-theme="hermes"] .fact-strip { border-bottom: .5px solid var(--hermes-hair); }
+:root[data-theme="hermes"] .fact-strip span { border-right: .5px solid var(--hermes-hair); }
+:root[data-theme="hermes"] .annotation-fields fieldset { border: .5px solid var(--hermes-hair); }
+
+/* 按钮：直角、大写超窄体；主按钮 = 米白底 + 蓝墨（官网的唯一主按钮形态） */
+:root[data-theme="hermes"] .button { border: .5px solid rgba(242, 242, 242, .45); border-radius: 0; background: transparent; color: var(--ink); font-family: var(--font-display); font-size: 14px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; box-shadow: none; }
+:root[data-theme="hermes"] .button.primary { color: #0000f2; border-color: #fdfdfd; background: #fdfdfd; }
+:root[data-theme="hermes"] .button.secondary { background: rgba(242, 242, 242, .08); }
+:root[data-theme="hermes"] .button.ghost { border-color: transparent; }
+:root[data-theme="hermes"] .button:not(:disabled):hover { transform: none; border-color: #fdfdfd; background: rgba(242, 242, 242, .16); color: var(--ink); }
+:root[data-theme="hermes"] .button.primary:not(:disabled):hover { border-color: #fdfdfd; background: rgba(253, 253, 253, .82); color: #0000f2; }
+:root[data-theme="hermes"] .text-button { border-bottom: .5px solid var(--ink); }
+:root[data-theme="hermes"] .text-button span { color: var(--hermes-accent); }
+:root[data-theme="hermes"] .clear-filters { border-bottom: .5px solid var(--ink); }
+:root[data-theme="hermes"] .remove-filter { border-bottom: .5px solid var(--hermes-hair); color: var(--red); }
+:root[data-theme="hermes"] .danger-link { border-bottom-color: rgba(240, 148, 158, .6); color: var(--red); }
+
+/* 汇总条：主卡翻成纸面白板，副卡保持蓝面 */
+:root[data-theme="hermes"] .summary-strip strong { font-family: var(--font-display); font-size: clamp(30px, 3.4vw, 46px); font-weight: 300; font-variant-numeric: tabular-nums; }
+:root[data-theme="hermes"] .summary-strip .hero-amount { color: #0000a8; background: #fdfdfd; }
+:root[data-theme="hermes"] .summary-strip .hero-amount p,
+:root[data-theme="hermes"] .summary-strip .hero-amount span { color: #616191; }
+:root[data-theme="hermes"] .hero-amount::after { color: rgba(0, 0, 242, .08); }
+:root[data-theme="hermes"] .summary-strip .negative { color: var(--red); }
+
+/* 曲线、图例与基线 */
+:root[data-theme="hermes"] .expense-dot { background: var(--red); }
+:root[data-theme="hermes"] .income-dot { background: var(--success); }
+:root[data-theme="hermes"] .chart-legend { font-family: var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+:root[data-theme="hermes"] .baseline-bar { border: .5px dashed var(--hermes-hair); }
+:root[data-theme="hermes"] .baseline-legend i { border-top-width: 1px; }
+:root[data-theme="hermes"] .detail-summary { border-top: .5px solid var(--hermes-hair); }
+
+/* 热力图：支出玫瑰、收入周蓝，色阶一律由蓝色底与目标色按比例推导 */
+:root[data-theme="hermes"] .heatmap-cells i,
+:root[data-theme="hermes"] .heatmap-card > footer i { border-color: var(--hermes-hair-soft); background: rgba(242, 242, 242, .07); border-radius: 0; }
+:root[data-theme="hermes"] .heatmap-card.expense .level-1 { background: color-mix(in srgb, #f0949e 20%, #0000a8); }
+:root[data-theme="hermes"] .heatmap-card.expense .level-2 { background: color-mix(in srgb, #f0949e 45%, #0000a8); }
+:root[data-theme="hermes"] .heatmap-card.expense .level-3 { background: color-mix(in srgb, #f0949e 72%, #0000a8); }
+:root[data-theme="hermes"] .heatmap-card.expense .level-4 { background: #f0949e; }
+:root[data-theme="hermes"] .heatmap-card.income .level-1 { background: color-mix(in srgb, #c9c9ff 20%, #0000a8); }
+:root[data-theme="hermes"] .heatmap-card.income .level-2 { background: color-mix(in srgb, #c9c9ff 45%, #0000a8); }
+:root[data-theme="hermes"] .heatmap-card.income .level-3 { background: color-mix(in srgb, #c9c9ff 72%, #0000a8); }
+:root[data-theme="hermes"] .heatmap-card.income .level-4 { background: #c9c9ff; }
+:root[data-theme="hermes"] .heatmap-state,
+:root[data-theme="hermes"] .heatmap-empty { border-color: var(--hermes-hair); }
+:root[data-theme="hermes"] .heatmap-state.error { color: var(--red); }
+:root[data-theme="hermes"] .heatmap-card header strong { font-family: var(--font-display); font-size: 30px; font-weight: 300; font-variant-numeric: tabular-nums; }
+
+/* 日历：直角、发丝线，选中区间用玫红实心块 */
+:root[data-theme="hermes"] .range-calendar { border: .5px dashed var(--hermes-hair); }
+:root[data-theme="hermes"] .range-calendar-head button { border: .5px solid var(--hermes-hair); border-radius: 0; }
+:root[data-theme="hermes"] .range-calendar-cells i,
+:root[data-theme="hermes"] .range-calendar-cells button { border: .5px solid var(--hermes-hair-soft); background: rgba(242, 242, 242, .06); border-radius: 0; }
+:root[data-theme="hermes"] .range-calendar-cells button.in-range { border-color: color-mix(in srgb, var(--red) 55%, transparent); background: color-mix(in srgb, var(--red) 32%, transparent); }
+:root[data-theme="hermes"] .range-calendar-cells button.boundary { color: #0000a8; border-color: var(--red); background: var(--red); box-shadow: none; }
+
+/* 表格：表头微型等宽大写，行分隔全是发丝线 */
+:root[data-theme="hermes"] th { border-bottom: .5px solid var(--hermes-hair); color: var(--ink-soft); }
+:root[data-theme="hermes"] td { border-bottom: .5px solid var(--hermes-hair-soft); }
+:root[data-theme="hermes"] .row-action { border: .5px solid var(--hermes-hair); border-radius: 0; background: transparent; color: var(--ink-soft); }
+:root[data-theme="hermes"] .row-action:hover { border-color: #fdfdfd; color: var(--ink); }
+:root[data-theme="hermes"] .mini-tag { border: .5px solid var(--hermes-hair); color: var(--ink-soft); }
+:root[data-theme="hermes"] .amount.expense { color: var(--red); }
+:root[data-theme="hermes"] .amount.income { color: var(--success); }
+:root[data-theme="hermes"] .tag i { color: var(--red); border-color: rgba(240, 148, 158, .5); }
+:root[data-theme="hermes"] .tag i.manual { color: var(--success); border-color: rgba(201, 201, 255, .5); }
+:root[data-theme="hermes"] .tag i.unassigned { color: var(--ink-soft); border-color: var(--hermes-hair); }
+
+/* 状态条与提示 */
+:root[data-theme="hermes"] .status { border: .5px solid var(--hermes-hair); border-radius: 0; }
+:root[data-theme="hermes"] .status.success { border-color: rgba(201, 201, 255, .45); background: rgba(201, 201, 255, .1); }
+:root[data-theme="hermes"] .status.success > span { background: var(--success); color: #0000a8; }
+:root[data-theme="hermes"] .status.error { border-color: rgba(240, 148, 158, .5); background: rgba(240, 148, 158, .12); }
+:root[data-theme="hermes"] .status.error > span { background: var(--red); color: #0000a8; }
+:root[data-theme="hermes"] .dialog-inline-error { border: .5px solid rgba(240, 148, 158, .5); background: rgba(240, 148, 158, .12); color: var(--ink); }
+:root[data-theme="hermes"] .detail-error { border: .5px solid rgba(240, 148, 158, .5); color: var(--red); }
+:root[data-theme="hermes"] .suggestion-note { border-left: 3px solid var(--hermes-amber); background: rgba(221, 186, 125, .14); color: var(--ink-soft); }
+:root[data-theme="hermes"] .batch-direction-note { border: .5px dashed var(--red); }
+:root[data-theme="hermes"] .empty-ledger > span { color: var(--hermes-accent); }
+:root[data-theme="hermes"] .queue-empty > span { border: .5px solid var(--success); border-radius: 0; color: var(--success); }
+:root[data-theme="hermes"] .queue-limit,
+:root[data-theme="hermes"] .detail-hint,
+:root[data-theme="hermes"] .rule-form-note { font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; }
+:root[data-theme="hermes"] .empty-state span,
+:root[data-theme="hermes"] .advanced-filter-empty span { color: rgba(242, 242, 242, .28); }
+
+/* 标注工作台 */
+:root[data-theme="hermes"] .annotation-toolbar { border-bottom: .5px solid var(--hermes-hair); }
+:root[data-theme="hermes"] .annotation-table tr.selected td { background: color-mix(in srgb, var(--red) 14%, transparent); }
+:root[data-theme="hermes"] .annotation-table tbody tr:hover td { background: rgba(242, 242, 242, .06); }
+:root[data-theme="hermes"] .annotation-table tbody tr.selected:hover td { background: color-mix(in srgb, var(--red) 20%, transparent); }
+:root[data-theme="hermes"] .annotation-table input[type="checkbox"] { accent-color: var(--red); }
+:root[data-theme="hermes"] .selection-dock { border: .5px dashed var(--hermes-hair); background: color-mix(in srgb, var(--paper) 92%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="hermes"] .selection-dock.active { border-style: solid; border-color: var(--hermes-accent); box-shadow: none; }
+:root[data-theme="hermes"] .selection-dock span { color: var(--ink-soft); }
+
+/* 标签管理树：选中行翻成纸面白板 */
+:root[data-theme="hermes"] .dimension-pane > button { border-bottom: .5px solid var(--hermes-hair-soft); }
+:root[data-theme="hermes"] .dimension-pane > button.active { border-left: 2px solid var(--hermes-accent); background: rgba(242, 242, 242, .08); }
+:root[data-theme="hermes"] .tree-row { border-bottom: .5px dotted var(--hermes-hair); }
+:root[data-theme="hermes"] .tree-row.active { color: #0000a8; background: #fdfdfd; }
+
+/* 预填规则 */
+:root[data-theme="hermes"] .rule-label-trigger { border: .5px dashed var(--hermes-hair); border-radius: 0; background: transparent; }
+:root[data-theme="hermes"] .rule-label-trigger:hover { border-color: #fdfdfd; }
+:root[data-theme="hermes"] .rule-trigger-head { color: var(--ink); }
+:root[data-theme="hermes"] .rule-trigger-head b { color: var(--ink-soft); }
+:root[data-theme="hermes"] .rule-amount { border: .5px solid var(--hermes-hair); }
+:root[data-theme="hermes"] .rule-amount legend,
+:root[data-theme="hermes"] .rule-picker-grid legend { color: var(--red); }
+:root[data-theme="hermes"] .rule-list article { border-top: .5px solid var(--hermes-hair-soft); }
+:root[data-theme="hermes"] .rule-state { color: var(--success); }
+:root[data-theme="hermes"] .rule-state.off { color: var(--ink-soft); }
+:root[data-theme="hermes"] .rule-state.pending { color: var(--hermes-amber); }
+:root[data-theme="hermes"] .rule-picker-grid fieldset { border-bottom: .5px dotted var(--hermes-hair); }
+:root[data-theme="hermes"] .rule-picker-grid label { border: .5px solid var(--hermes-hair); border-radius: 0; }
+:root[data-theme="hermes"] .rule-picker-grid label.picked { border-color: #fdfdfd; color: #fdfdfd; background: rgba(242, 242, 242, .12); }
+
+/* 筛选芯片与三态标签 */
+:root[data-theme="hermes"] .filter-chip { border: .5px solid var(--hermes-hair); border-radius: 0; background: rgba(242, 242, 242, .04); }
+:root[data-theme="hermes"] .filter-chip .chip-mode { border-right: .5px solid var(--hermes-hair); }
+:root[data-theme="hermes"] .filter-chip.include .chip-mode { color: var(--success); }
+:root[data-theme="hermes"] .filter-chip.exclude .chip-mode { color: var(--red); }
+:root[data-theme="hermes"] .filter-chip .chip-remove { color: var(--red); }
+:root[data-theme="hermes"] .tri-state { border: .5px solid var(--hermes-hair); border-radius: 0; background: rgba(242, 242, 242, .04); }
+:root[data-theme="hermes"] .tri-state i { border: .5px solid var(--hermes-hair); border-radius: 0; color: var(--ink-soft); }
+:root[data-theme="hermes"] .tri-state.include { border-color: rgba(201, 201, 255, .6); }
+:root[data-theme="hermes"] .tri-state.include i { color: #0000a8; border-color: var(--success); background: var(--success); }
+:root[data-theme="hermes"] .tri-state.exclude { border-color: rgba(240, 148, 158, .6); }
+:root[data-theme="hermes"] .tri-state.exclude i { color: #0000a8; border-color: var(--red); background: var(--red); }
+:root[data-theme="hermes"] .label-filter-body fieldset { border-right: .5px solid var(--hermes-hair-soft); border-bottom: .5px solid var(--hermes-hair-soft); }
+:root[data-theme="hermes"] .dimension-clear,
+:root[data-theme="hermes"] .active-filter-row > div > button { border: .5px solid var(--hermes-hair); border-radius: 0; background: rgba(242, 242, 242, .04); color: var(--ink-soft); }
+:root[data-theme="hermes"] .active-filter-row small { color: var(--red); }
+:root[data-theme="hermes"] .advanced-filter-condition { border-bottom: .5px solid var(--hermes-hair-soft); }
+
+/* 表单控件：0.5px 发丝线、直角、深蓝底 */
+:root[data-theme="hermes"] .filters input,
+:root[data-theme="hermes"] .filters select,
+:root[data-theme="hermes"] .annotation-toolbar input,
+:root[data-theme="hermes"] .annotation-toolbar select,
+:root[data-theme="hermes"] .dimension-pane input,
+:root[data-theme="hermes"] .dimension-pane select,
+:root[data-theme="hermes"] .editor-pane input,
+:root[data-theme="hermes"] .editor-pane select,
+:root[data-theme="hermes"] .editor-pane textarea,
+:root[data-theme="hermes"] .rule-form input,
+:root[data-theme="hermes"] .rule-form select,
+:root[data-theme="hermes"] .rule-form textarea,
+:root[data-theme="hermes"] .manual-fields input,
+:root[data-theme="hermes"] .manual-fields select,
+:root[data-theme="hermes"] .manual-fields textarea,
+:root[data-theme="hermes"] .label-dialog-body input,
+:root[data-theme="hermes"] .label-dialog-body textarea,
+:root[data-theme="hermes"] .password-body textarea,
+:root[data-theme="hermes"] .detail-toolbar input,
+:root[data-theme="hermes"] .detail-toolbar select,
+:root[data-theme="hermes"] .custom-range-inputs input,
+:root[data-theme="hermes"] .advanced-filter-condition input,
+:root[data-theme="hermes"] .advanced-filter-condition select,
+:root[data-theme="hermes"] .range-calendar select,
+:root[data-theme="hermes"] .annotation-fields select {
+  color: var(--ink);
+  background: var(--input);
+  border: .5px solid var(--hermes-hair);
+  border-radius: 0;
+  color-scheme: dark;
+}
+:root[data-theme="hermes"] .detail-toolbar .search-field input,
+:root[data-theme="hermes"] .annotation-toolbar .search-field input { border-color: #fdfdfd; }
+:root[data-theme="hermes"] .amount-composer input { border-right-color: transparent; }
+:root[data-theme="hermes"] .amount-composer input:last-of-type { border-right-color: var(--hermes-hair); }
+:root[data-theme="hermes"] .search-composer select { border-right-color: transparent; }
+:root[data-theme="hermes"] .label-filter-body legend small,
+:root[data-theme="hermes"] .picker-count,
+:root[data-theme="hermes"] .annotation-fields legend small { font-family: var(--font-mono); }
+
+/* 骨架屏：换成本皮肤自己的呼吸动画，避免沿用浅色关键帧 */
+:root[data-theme="hermes"] .skeleton { background: var(--hermes-hair-soft); }
+:root[data-theme="hermes"] .skeleton div { background: rgba(242, 242, 242, .06); animation-name: pulse-hermes; }
+
+/* 字号角色：数字与陈述用超窄体大写，章节标题用高对比衬线 */
+:root[data-theme="hermes"] .eyebrow { color: var(--hermes-accent) !important; font-family: var(--font-mono); font-size: 10px !important; letter-spacing: .1em !important; text-transform: uppercase; }
+:root[data-theme="hermes"] .page-heading h1,
+:root[data-theme="hermes"] .annotation-page-heading h1,
+:root[data-theme="hermes"] .workspace-heading h1 { font-family: var(--font-display); font-weight: 300; line-height: 1; letter-spacing: -.01em; }
+
+:root[data-theme="hermes"] .custom-range-panel h2,
+:root[data-theme="hermes"] .range-calendar-head strong,
+:root[data-theme="hermes"] .panel-heading h2,
+:root[data-theme="hermes"] .donut-wrap strong,
+:root[data-theme="hermes"] .label-filter-panel h2,
+:root[data-theme="hermes"] .advanced-filter-panel h2,
+:root[data-theme="hermes"] .queue-empty h2,
+:root[data-theme="hermes"] .empty-ledger h2,
+:root[data-theme="hermes"] .label-workbench h2,
+:root[data-theme="hermes"] .rules-grid h2,
+:root[data-theme="hermes"] .rule-list h3,
+:root[data-theme="hermes"] .selection-dock b,
+:root[data-theme="hermes"] .annotation-dialog header h2,
+:root[data-theme="hermes"] .manual-dialog header h2,
+:root[data-theme="hermes"] .label-dialog header h2,
+:root[data-theme="hermes"] .password-dialog header h2,
+:root[data-theme="hermes"] .rule-label-picker header h2 { font-family: var(--font-serif); font-weight: 400; letter-spacing: 0; }
+
+:root[data-theme="hermes"] .queue-count strong,
+:root[data-theme="hermes"] .detail-summary b,
+:root[data-theme="hermes"] .amount,
+:root[data-theme="hermes"] .rank-list small { font-family: var(--font-display); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+:root[data-theme="hermes"] .header-note,
+:root[data-theme="hermes"] .month-tick span,
+:root[data-theme="hermes"] .year-rail span,
+:root[data-theme="hermes"] .panel-heading small,
+:root[data-theme="hermes"] .heatmap-card header > span,
+:root[data-theme="hermes"] .month-labels,
+:root[data-theme="hermes"] .weekday-labels,
+:root[data-theme="hermes"] .range-month-labels,
+:root[data-theme="hermes"] .queue-count span,
+:root[data-theme="hermes"] .queue-count small,
+:root[data-theme="hermes"] .tri-state i,
+:root[data-theme="hermes"] .label-filter-body legend small,
+:root[data-theme="hermes"] .dimension-pane > button small,
+:root[data-theme="hermes"] .rule-trigger-head b,
+:root[data-theme="hermes"] .rule-amount legend,
+:root[data-theme="hermes"] .rule-state,
+:root[data-theme="hermes"] .rule-picker-grid legend,
+:root[data-theme="hermes"] .skeleton span,
+:root[data-theme="hermes"] footer span,
+:root[data-theme="hermes"] .tag i,
+:root[data-theme="hermes"] .panel-heading span,
+:root[data-theme="hermes"] .rank-list b,
+:root[data-theme="hermes"] .baseline-legend b,
+:root[data-theme="hermes"] .fact-strip span,
+:root[data-theme="hermes"] .filter-chip .chip-mode,
+:root[data-theme="hermes"] .active-filter-row small,
+:root[data-theme="hermes"] .custom-range-panel header p:last-child,
+:root[data-theme="hermes"] .detail-pagination,
+:root[data-theme="hermes"] .range-calendar > p { font-family: var(--font-mono); }
+
+:root[data-theme="hermes"] .eyebrow,
+:root[data-theme="hermes"] .header-note,
+:root[data-theme="hermes"] .year-rail span,
+:root[data-theme="hermes"] .month-tick span,
+:root[data-theme="hermes"] .panel-heading small,
+:root[data-theme="hermes"] .heatmap-card header > span,
+:root[data-theme="hermes"] .queue-count span,
+:root[data-theme="hermes"] .picker-count,
+:root[data-theme="hermes"] .label-filter-body legend small,
+:root[data-theme="hermes"] .rule-amount legend,
+:root[data-theme="hermes"] .rule-state,
+:root[data-theme="hermes"] .rule-picker-grid legend,
+:root[data-theme="hermes"] .empty-ledger > span,
+:root[data-theme="hermes"] .tag i,
+:root[data-theme="hermes"] .filter-chip .chip-mode,
+:root[data-theme="hermes"] .active-filter-row small,
+:root[data-theme="hermes"] .month-labels,
+:root[data-theme="hermes"] .weekday-labels,
+:root[data-theme="hermes"] .range-month-labels,
+:root[data-theme="hermes"] th,
+:root[data-theme="hermes"] .summary-strip p,
+:root[data-theme="hermes"] footer span { text-transform: uppercase; }
+
+/* 小屏：画框收窄，避免吃掉窄轴 3% 以上 */
+@media (max-width: 480px) {
+  :root[data-theme="hermes"] body::after { border-width: 2px; }
+}
+
 @keyframes pulse { to { background: rgba(245,247,247,.75); } }
 @keyframes pulse-xai { to { background: #24262b; } }
+@keyframes pulse-hermes { to { background: rgba(242, 242, 242, .16); } }
 
 @media (max-width: 920px) {
   .page-heading { align-items: flex-start; flex-direction: column; }

@@ -11,13 +11,29 @@ import { defaultOperator, emptyFilter, emptyLabelFilter, filterDescription, filt
 const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' })
 const compactMoney = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 })
 type View = 'dashboard' | 'annotations' | 'labels' | 'rules'
-type Theme = 'ledger' | 'glass' | 'xai'
+type Theme = 'ledger' | 'glass' | 'xai' | 'hermes'
 type DashboardMode = DashboardRange['mode']
 const THEME_STORAGE_KEY = 'ledger-pilot-theme'
+const THEMES: Theme[] = ['ledger', 'glass', 'xai', 'hermes']
+// 「群青铜版」皮肤的字型依赖 Google Fonts；只在该皮肤激活时挂载，避免影响其余皮肤的字体回落
+const HERMES_FONT_LINK_ID = 'ledger-pilot-hermes-fonts'
+const HERMES_FONT_HREF = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@200;300;400;500&family=Inter:wght@400;500&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Courier+Prime&display=swap'
 const THEME_CHARTS: Record<Theme, { pie: string[]; grid: string; expense: string; expenseFill: string; income: string; net: string }> = {
   ledger: { pie: ['#213640', '#5e7c88', '#94a9ad', '#d29a66', '#c75d50', '#7f6f8d'], grid: '#d5dde0', expense: '#c75d50', expenseFill: '#c75d5022', income: '#526d7b', net: '#7f6f8d' },
   glass: { pie: ['#f0c97a', '#82aee8', '#8ed7bd', '#c19ae8', '#ef8e88', '#8d9ebd'], grid: 'rgba(183, 205, 238, .18)', expense: '#f2c879', expenseFill: 'rgba(242, 200, 121, .18)', income: '#8ed7bd', net: '#c19ae8' },
   xai: { pie: ['#ff7a17', '#ffc285', '#a0c3ec', '#c4b5fd', '#7c3aed', '#8a8f98'], grid: 'rgba(255, 255, 255, .08)', expense: '#ff7a17', expenseFill: 'rgba(255, 122, 23, .16)', income: '#a0c3ec', net: '#c4b5fd' },
+  hermes: { pie: ['#c9c9ff', '#00f2f2', '#ddba7d', '#f0949e', '#f27900', '#616191'], grid: 'rgba(242, 242, 242, .16)', expense: '#f0949e', expenseFill: 'rgba(240, 148, 158, .16)', income: '#c9c9ff', net: '#edff45' },
+}
+
+function applyHermesFonts(active: boolean) {
+  const existing = document.getElementById(HERMES_FONT_LINK_ID)
+  if (!active) { existing?.remove(); return }
+  if (existing) return
+  const link = document.createElement('link')
+  link.id = HERMES_FONT_LINK_ID
+  link.rel = 'stylesheet'
+  link.href = HERMES_FONT_HREF
+  document.head.append(link)
 }
 
 function currentMonth() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}` }
@@ -74,8 +90,8 @@ function TimeRangeSelector({ controls }: { controls: TimeRangeControls }) {
 function App() {
   const [view, setView] = useState<View>('dashboard')
   const [theme, setTheme] = useState<Theme>(() => {
-    const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
-    return stored === 'glass' || stored === 'xai' ? stored : 'ledger'
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY) as Theme | null
+    return stored && THEMES.includes(stored) ? stored : 'ledger'
   })
   const [trendGranularity, setTrendGranularity] = useState<DashboardGranularity>('day')
   const [data, setData] = useState<DashboardData | null>(null)
@@ -110,6 +126,7 @@ function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     window.localStorage.setItem(THEME_STORAGE_KEY, theme)
+    applyHermesFonts(theme === 'hermes')
   }, [theme])
 
   const report = useCallback((reason: unknown) => setError(reason instanceof Error ? reason.message : '操作未完成'), [])
@@ -225,6 +242,7 @@ function App() {
         <button type="button" aria-pressed={theme === 'ledger'} onClick={() => setTheme('ledger')}>雾蓝账页</button>
         <button type="button" aria-pressed={theme === 'glass'} onClick={() => setTheme('glass')}>流光雾镜</button>
         <button type="button" aria-pressed={theme === 'xai'} onClick={() => setTheme('xai')}>X AI</button>
+        <button type="button" aria-pressed={theme === 'hermes'} onClick={() => setTheme('hermes')}>群青铜版</button>
       </div>
       <div className="header-note"><span />数据仅存本机</div>
     </header>
