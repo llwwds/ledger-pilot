@@ -10,7 +10,7 @@ export interface DashboardDistribution { dimensionId: string; key: string; name:
 export interface AssignedLabel { id: number; name: string; dimensionId: string; dimensionKey: string; parentId?: number | null; source: 'manual' | 'rule' }
 export interface Transaction {
   id: number; date: string; merchant: string; counterparty?: string; itemDescription?: string; note?: string
-  amount: number; direction: 'income' | 'expense'; category: string; categorySource: 'manual' | 'rule' | 'unassigned'
+  amount: number; direction: 'income' | 'expense' | 'neutral'; sourceDirection?: string; category: string; categorySource: 'manual' | 'rule' | 'unassigned'
   channel: string; channelSource: 'manual' | 'rule' | 'unassigned'; labelSource: 'manual' | 'rule' | 'unassigned'
   effectiveLabels: AssignedLabel[]; sourcePlatform: string; transactionId: string; transactionType?: string
   sourceCategory?: string; paymentMethod?: string; status: string; statusCategory?: string

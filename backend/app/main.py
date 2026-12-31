@@ -21,8 +21,8 @@ from sqlalchemy.inspection import inspect
 from sqlalchemy.orm import Session, sessionmaker
 
 from .annotations import (
-    audit, effective_by_key, label_catalog, normalize_exact, rule_conditions_match,
-    save_manual_annotation, seed_label_catalog, sync_rule_suggestions, transaction_assignments,
+    audit, category_dimension_key, dimension_applies_to_direction, effective_by_key,
+    label_catalog, normalize_exact, rule_conditions_match, save_manual_annotation, seed_label_catalog, sync_rule_suggestions, transaction_assignments,
 )
 from .database import Base, build_engine, build_session_factory
 from .importers import ExpandedUpload, ImportFormatError, NormalizedTransaction, expand_upload, parse_upload
@@ -260,8 +260,13 @@ def _money(value: Decimal | int | float | None) -> float:
     return round(float(value or 0), 2)
 
 
-def _direction(value: str) -> str:
-    return "income" if value == "收入" else "expense"
+def _direction(value: str) -> Literal["income", "expense", "neutral"]:
+    if value == "收入":
+        return "income"
+    if value == "支出":
+        return "expense"
+    # Keep all other imported directions out of income/expense reporting.
+    return "neutral"
 
 
 def _month_bounds(month: str | None) -> tuple[datetime | None, datetime | None]:
@@ -397,15 +402,18 @@ def _label_name(effective: dict[str, list[dict]], key: str, fallback: str) -> tu
 def _transaction_item(session: Session, transaction: Transaction) -> dict[str, object]:
     assignments = transaction_assignments(session, transaction)
     effective = effective_by_key(assignments)
-    category_key = "income_category" if transaction.direction == "收入" else "expense_category"
-    category, category_source = _label_name(effective, category_key, transaction.source_category or "未分类")
+    category_key = category_dimension_key(transaction.direction)
+    category, category_source = (
+        _label_name(effective, category_key, transaction.source_category or "未分类")
+        if category_key is not None else ("不适用", "unassigned")
+    )
     channel, channel_source = _label_name(effective, "payment_channel", transaction.payment_channel or "未识别")
     return {
         "id": transaction.id, "date": transaction.transaction_time.isoformat(sep=" "),
         "merchant": transaction.counterparty or transaction.item_description or "未知交易",
         "counterparty": transaction.counterparty, "itemDescription": transaction.item_description,
         "note": transaction.note, "amount": _money(transaction.amount),
-        "direction": _direction(transaction.direction), "category": category,
+        "direction": _direction(transaction.direction), "sourceDirection": transaction.direction, "category": category,
         "categorySource": category_source, "channel": channel, "channelSource": channel_source,
         "labelSource": "manual" if assignments["confirmedDimensionIds"] else "rule" if assignments["rule"] else "unassigned",
         "effectiveLabels": assignments["effective"], "sourcePlatform": transaction.source_platform,
@@ -988,14 +996,14 @@ def create_app(*, database_url: str | None = None, data_root: str | Path | None 
         for row in rows:
             item = _transaction_item(session, row); items.append(item)
             amount = _money(row.amount)
-            trend[_trend_bucket(row.transaction_time, trend_granularity)][_direction(row.direction)] += amount
+            direction = _direction(row.direction)
+            if direction != "neutral":
+                trend[_trend_bucket(row.transaction_time, trend_granularity)][direction] += amount
             if row.direction == "支出":
                 categories[str(item["category"])] += amount; channels[str(item["channel"])] += amount
             effective_labels = item["effectiveLabels"]
             for dimension in dimensions:
-                if dimension.key == "income_category" and row.direction != "收入":
-                    continue
-                if dimension.key == "expense_category" and row.direction != "支出":
+                if not dimension_applies_to_direction(dimension.key, row.direction):
                     continue
                 names = [
                     str(label["name"]) for label in effective_labels

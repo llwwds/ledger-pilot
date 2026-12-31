@@ -4,11 +4,13 @@ import App from './App'
 import { NORMALIZED_FILTER_FIELDS } from './transactionFilters'
 
 beforeEach(() => {
+  // The dashboard starts at today's year; keep the 2026 fixtures deterministic.
+  vi.setSystemTime(new Date(2026, 7, 28, 12))
   window.localStorage.clear()
   delete document.documentElement.dataset.theme
   vi.stubGlobal('fetch', vi.fn().mockImplementation((input: string) => Promise.resolve({
     ok: true,
-    json: async () => input.includes('label-catalog') || input.endsWith('/api/rules') ? [] : input.includes('/api/heatmaps') ? ({ year: 2026, expense: [{ date: '2026-01-01', value: 180.32, count: 8 }], income: [{ date: '2026-01-01', value: 2079.96, count: 21 }] }) : ({
+    json: async () => input.includes('label-catalog') || input.endsWith('/api/rules') ? [] : input.includes('/api/transactions/search') ? ({ items: [], total: 0, page: 1, pageSize: 50 }) : input.includes('/api/heatmaps') ? ({ year: 2026, expense: [{ date: '2026-01-01', value: 180.32, count: 8 }], income: [{ date: '2026-01-01', value: 2079.96, count: 21 }] }) : ({
       summary: { income: 12000, expense: 3600, net: 8400 }, trend: [], categories: [], channels: [], distributions: [
         { dimensionId: 'payment', key: 'payment_channel', name: '支付渠道', items: [{ name: '银行卡', value: 12000 }] },
         { dimensionId: 'business', key: 'business_type', name: '业务类型', items: [{ name: '转账', value: 12000 }] },
@@ -19,7 +21,7 @@ beforeEach(() => {
     }),
   })))
 })
-afterEach(() => { cleanup(); window.localStorage.clear(); delete document.documentElement.dataset.theme; document.getElementById('ledger-pilot-hermes-fonts')?.remove() })
+afterEach(() => { cleanup(); vi.useRealTimers(); window.localStorage.clear(); delete document.documentElement.dataset.theme; document.getElementById('ledger-pilot-hermes-fonts')?.remove() })
 
 describe('App', () => {
   it('高级筛选字段注册表完整覆盖清洗后总表 16 个字段', () => {
@@ -53,6 +55,7 @@ describe('App', () => {
       const url = String(input); requests.push(url)
       if (url.includes('/api/label-catalog') || url.endsWith('/api/rules')) return response([])
       if (url.includes('/api/heatmaps')) return response({ year: 2026, expense: [], income: [] })
+      if (url.includes('/api/transactions/search')) return response({ items: [], total: 0, page: 1, pageSize: 50 })
       return response({ summary: { income: 0, expense: 0, net: 0 }, trend: [], categories: [], channels: [], distributions: [], recent: [] })
     }))
 
