@@ -48,7 +48,25 @@ export interface TransactionSearchRequest {
 }
 export interface HeatmapPoint { date: string; value: number; count: number }
 export interface HeatmapData { year: number; expense: HeatmapPoint[]; income: HeatmapPoint[] }
-export interface ImportResult { imported: number; merged: number; skipped: number }
+export interface ImportConflict {
+  batchId: string
+  filename: string
+  sourcePlatform: string
+  recordNumber: number
+  importRecordId: number
+  ledgerId: number
+  changedFields: string[]
+  amount?: { existing: string; imported: string }
+}
+export interface ImportResult {
+  imported: number
+  merged: number
+  skipped: number
+  identical?: number
+  conflicted?: number
+  conflicts?: ImportConflict[]
+  conflictsTruncated?: boolean
+}
 export interface LabelNode { id: number; dimensionId: string; parentId: number | null; name: string; notes?: string; sortOrder: number; enabled: boolean; usageCount: number }
 export interface LabelDimension { id: string; key: string; name: string; notes?: string; selectionMode: 'single' | 'multiple'; sortOrder: number; enabled: boolean; labels: LabelNode[] }
 export interface AssignmentSet { manual: AssignedLabel[]; rule: AssignedLabel[]; effective: AssignedLabel[]; matchedRuleId?: number | null; confirmedDimensionIds: string[] }

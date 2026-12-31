@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import csv
 import io
+import lzma
 import re
 import zipfile
+import zlib
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -17,10 +19,15 @@ VALID_SOURCES = {SOURCE_WECHAT, SOURCE_ALIPAY}
 SUPPORTED_UPLOAD_SUFFIXES = {".csv", ".xlsx"}
 MAX_ARCHIVE_MEMBERS = 10
 MAX_ARCHIVE_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
+# Match the amount column (Numeric(14, 2)) used by both ledger and snapshots.
+MAX_AMOUNT = Decimal("999999999999.99")
+_ARCHIVE_READ_ERRORS = (zipfile.BadZipFile, RuntimeError, OSError, EOFError, zlib.error, lzma.LZMAError)
 
 
 class ImportFormatError(ValueError):
-    pass
+    def __init__(self, message: str, *, filename: str | None = None):
+        super().__init__(message)
+        self.filename = filename
 
 
 @dataclass(frozen=True)
@@ -52,6 +59,20 @@ class ExpandedUpload:
     content: bytes
     original_filename: str
     original_content: bytes
+    member_name: str | None = None
+
+    @property
+    def display_name(self) -> str:
+        if self.member_name is not None:
+            return f"{self.original_filename} / {self.member_name}"
+        return self.filename
+
+
+@dataclass(frozen=True)
+class PreparedImport:
+    upload: ExpandedUpload
+    source: str
+    rows: list[NormalizedTransaction]
 
 
 def clean(value: object) -> str | None:
@@ -89,11 +110,31 @@ def derive_payment_channel(source: str, payment_method: str | None, direction: s
 
 
 def parse_amount(value: object) -> Decimal:
-    text = (clean(value) or "0").replace(",", "").replace("¥", "").replace("￥", "")
+    text = clean(value)
+    if text is None:
+        raise ImportFormatError("金额为空")
+    # Preserve currency prefixes/suffixes used by exported bills, but reject
+    # currency symbols embedded between digits.
+    if text.count("¥") + text.count("￥") > 1:
+        raise ImportFormatError("金额格式无效")
+    text = re.sub(r"^([+-]?)[¥￥]\s*", r"\1", text)
+    text = re.sub(r"\s*[¥￥]$", "", text)
+    if not re.fullmatch(r"[+-]?(?:\d+(?:,\d+)*(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", text):
+        raise ImportFormatError("金额格式无效，必须为有限数值")
+    # Commas are accepted as thousands separators, not silently discarded
+    # from malformed values such as 1,23.
+    if "," in text and not re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?", text):
+        raise ImportFormatError("金额千位分隔符格式无效")
     try:
-        return Decimal(text).quantize(Decimal("0.01"))
+        amount = Decimal(text.replace(",", ""))
+        if not amount.is_finite():
+            raise ImportFormatError("金额必须为有限数值")
+        amount = amount.quantize(Decimal("0.01"))
     except InvalidOperation as exc:
-        raise ImportFormatError(f"无法解析金额: {value!r}") from exc
+        raise ImportFormatError("无法解析金额或金额超出允许范围") from exc
+    if abs(amount) > MAX_AMOUNT:
+        raise ImportFormatError("金额超出允许范围（最多 12 位整数和 2 位小数）")
+    return amount
 
 
 def parse_time(value: object, *, excel_serial: bool = False) -> datetime:
@@ -105,7 +146,10 @@ def parse_time(value: object, *, excel_serial: bool = False) -> datetime:
     if excel_serial or re.fullmatch(r"\d+(?:\.\d+)?", text):
         # XLSX stores days as a float. Round to the nearest second so values
         # such as 46234.97545 match the exported display (23:24:39).
-        return datetime(1899, 12, 30) + timedelta(seconds=round(float(text) * 86_400))
+        try:
+            return datetime(1899, 12, 30) + timedelta(seconds=round(float(text) * 86_400))
+        except (ValueError, OverflowError) as exc:
+            raise ImportFormatError("无法解析交易时间") from exc
     for fmt in ("%Y-%m-%d %H:%M:%S", "%Y/%m/%d %H:%M:%S", "%Y-%m-%d %H:%M"):
         try:
             return datetime.strptime(text, fmt)
@@ -154,7 +198,7 @@ def normalize_row(source: str, row: dict[str, object]) -> NormalizedTransaction:
         source_platform=source,
         transaction_time=data["transaction_time"],
         direction=direction,
-        amount=parse_amount(row.get("金额(元)") if source == SOURCE_WECHAT else row.get("金额")),
+        amount=parse_amount(_require(row, "金额(元)" if source == SOURCE_WECHAT else "金额")),
         counterparty=clean(row.get("交易对方")),
         item_description=data["item_description"],
         payment_method=payment_method,
@@ -180,24 +224,63 @@ def parse_alipay_csv(content: bytes) -> list[NormalizedTransaction]:
             continue
     if decoded is None:
         raise ImportFormatError("支付宝 CSV 编码不是 UTF-8 或 GB18030")
-    rows = list(csv.reader(io.StringIO(decoded)))
+    reader = csv.reader(io.StringIO(decoded), strict=True)
+    rows: list[tuple[int, list[str]]] = []
+    try:
+        while True:
+            line_number = reader.line_num + 1
+            try:
+                rows.append((line_number, next(reader)))
+            except StopIteration:
+                break
+    except csv.Error as exc:
+        raise ImportFormatError(f"第 {reader.line_num} 行：CSV 格式无效") from exc
+    return _normalize_rows(SOURCE_ALIPAY, rows)
+
+
+def _normalize_rows(source: str, rows: list[tuple[int, list[str]]]) -> list[NormalizedTransaction]:
     header_index = next(
-        (i for i, row in enumerate(rows) if row and row[0].strip() == "交易时间"), None
+        (i for i, (_, row) in enumerate(rows) if row and row[0].strip() == "交易时间"), None
     )
     if header_index is None:
-        raise ImportFormatError("支付宝 CSV 未找到交易时间表头")
-    headers = [cell.strip() for cell in rows[header_index]]
+        raise ImportFormatError(f"{source} 未找到交易时间表头")
+    header_line, header = rows[header_index]
+    headers = [cell.strip() for cell in header]
+    amount_column = "金额(元)" if source == SOURCE_WECHAT else "金额"
+    id_column = "交易单号" if source == SOURCE_WECHAT else "交易订单号"
+    required_columns = ("交易时间", "收/支", id_column, amount_column)
+    metadata_columns = ("交易对方", "备注") + (
+        ("交易类型", "商品", "支付方式", "当前状态", "商户单号")
+        if source == SOURCE_WECHAT else
+        ("交易分类", "对方账号", "商品说明", "收/付款方式", "交易状态", "商家订单号")
+    )
+    for required in required_columns:
+        if required not in headers:
+            raise ImportFormatError(f"第 {header_line} 行：缺少必需列: {required}")
+    for column in (*required_columns, *metadata_columns):
+        if headers.count(column) > 1:
+            raise ImportFormatError(f"第 {header_line} 行：列重复: {column}")
     output: list[NormalizedTransaction] = []
-    for values in rows[header_index + 1 :]:
+    for line_number, values in rows[header_index + 1:]:
         if not values or not any(value.strip() for value in values):
             continue
-        padded = values + [""] * max(0, len(headers) - len(values))
-        row = dict(zip(headers, padded, strict=False))
-        if clean(row.get("交易时间")) is None:
+        row = dict(zip(headers, values + [""] * max(0, len(headers) - len(values)), strict=False))
+        if any(value.strip() for value in values[len(headers):]):
+            raise ImportFormatError(f"第 {line_number} 行：存在超出表头的非空字段")
+        # A footer may contain only an amount. Transaction-specific metadata
+        # distinguishes a malformed transaction even when time and ID are blank.
+        if (
+            clean(row.get("交易时间")) is None
+            and clean(row.get(id_column)) is None
+            and not any(clean(row.get(column)) is not None for column in ("收/支", *metadata_columns))
+        ):
             continue
-        output.append(normalize_row(SOURCE_ALIPAY, row))
+        try:
+            output.append(normalize_row(source, row))
+        except ImportFormatError as exc:
+            raise ImportFormatError(f"第 {line_number} 行：{exc}") from exc
     if not output:
-        raise ImportFormatError("支付宝 CSV 没有交易记录")
+        raise ImportFormatError(f"{source} 没有交易记录")
     return output
 
 
@@ -205,34 +288,47 @@ _XML_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
 
 def _column_index(cell_reference: str) -> int:
-    letters = re.match(r"[A-Z]+", cell_reference)
+    letters = re.fullmatch(r"([A-Z]{1,3})[1-9]\d*", cell_reference)
     if not letters:
         raise ImportFormatError(f"无效的 XLSX 单元格引用: {cell_reference}")
     value = 0
-    for letter in letters.group(0):
+    for letter in letters.group(1):
         value = value * 26 + ord(letter) - ord("A") + 1
+    if value > 16384:
+        raise ImportFormatError("XLSX 单元格列号超出范围")
     return value - 1
 
 
-def _read_xlsx_rows(content: bytes) -> list[list[str]]:
+def _read_xlsx_rows(content: bytes) -> list[tuple[int, list[str]]]:
     try:
-        archive = zipfile.ZipFile(io.BytesIO(content))
-        shared: list[str] = []
-        if "xl/sharedStrings.xml" in archive.namelist():
-            root = ET.fromstring(archive.read("xl/sharedStrings.xml"))
-            shared = ["".join(node.text or "" for node in item.iter(_XML_NS + "t")) for item in root.findall(_XML_NS + "si")]
-        sheet_name = next((name for name in archive.namelist() if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", name)), None)
-        if sheet_name is None:
-            raise ImportFormatError("XLSX 没有工作表")
-        sheet = ET.fromstring(archive.read(sheet_name))
-    except (zipfile.BadZipFile, ET.ParseError, KeyError) as exc:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            shared: list[str] = []
+            if "xl/sharedStrings.xml" in archive.namelist():
+                root = ET.fromstring(archive.read("xl/sharedStrings.xml"))
+                shared = ["".join(node.text or "" for node in item.iter(_XML_NS + "t")) for item in root.findall(_XML_NS + "si")]
+            sheet_name = next((name for name in archive.namelist() if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", name)), None)
+            if sheet_name is None:
+                raise ImportFormatError("XLSX 没有工作表")
+            sheet = ET.fromstring(archive.read(sheet_name))
+    except ImportFormatError:
+        raise
+    except (*_ARCHIVE_READ_ERRORS, ET.ParseError, LookupError, ValueError) as exc:
         raise ImportFormatError("微信文件不是有效的 XLSX") from exc
 
-    rows: list[list[str]] = []
-    for row_node in sheet.iter(_XML_NS + "row"):
+    rows: list[tuple[int, list[str]]] = []
+    for row_index, row_node in enumerate(sheet.iter(_XML_NS + "row"), 1):
+        try:
+            row_number = int(row_node.get("r", str(row_index)))
+        except ValueError as exc:
+            raise ImportFormatError(f"第 {row_index} 行：无效的 XLSX 行号") from exc
         cells: dict[int, str] = {}
         for cell in row_node.findall(_XML_NS + "c"):
-            index = _column_index(cell.get("r", ""))
+            try:
+                index = _column_index(cell.get("r", ""))
+            except ImportFormatError as exc:
+                raise ImportFormatError(f"第 {row_number} 行：{exc}") from exc
+            if index in cells:
+                raise ImportFormatError(f"第 {row_number} 行：XLSX 单元格重复: {cell.get('r')}")
             kind = cell.get("t")
             value_node = cell.find(_XML_NS + "v")
             if kind == "inlineStr":
@@ -241,33 +337,23 @@ def _read_xlsx_rows(content: bytes) -> list[list[str]]:
             elif value_node is None:
                 value = ""
             elif kind == "s":
-                value = shared[int(value_node.text or "0")]
+                try:
+                    shared_index = int(value_node.text or "")
+                    if not 0 <= shared_index < len(shared):
+                        raise IndexError(shared_index)
+                    value = shared[shared_index]
+                except (IndexError, ValueError) as exc:
+                    raise ImportFormatError(f"第 {row_number} 行：无效的 XLSX 共享字符串索引") from exc
             else:
                 value = value_node.text or ""
             cells[index] = value
         if cells:
-            rows.append([cells.get(i, "") for i in range(max(cells) + 1)])
+            rows.append((row_number, [cells.get(i, "") for i in range(max(cells) + 1)]))
     return rows
 
 
 def parse_wechat_xlsx(content: bytes) -> list[NormalizedTransaction]:
-    rows = _read_xlsx_rows(content)
-    header_index = next((i for i, row in enumerate(rows) if row and row[0].strip() == "交易时间"), None)
-    if header_index is None:
-        raise ImportFormatError("微信 XLSX 未找到交易时间表头")
-    headers = [cell.strip() for cell in rows[header_index]]
-    output: list[NormalizedTransaction] = []
-    for values in rows[header_index + 1 :]:
-        if not values or not any(value.strip() for value in values):
-            continue
-        padded = values + [""] * max(0, len(headers) - len(values))
-        row = dict(zip(headers, padded, strict=False))
-        if clean(row.get("交易时间")) is None:
-            continue
-        output.append(normalize_row(SOURCE_WECHAT, row))
-    if not output:
-        raise ImportFormatError("微信 XLSX 没有交易记录")
-    return output
+    return _normalize_rows(SOURCE_WECHAT, _read_xlsx_rows(content))
 
 
 def infer_source(filename: str, requested_source: str | None = None) -> str:
@@ -322,7 +408,7 @@ def expand_upload(filename: str, content: bytes, archive_password: str | None = 
             expanded: list[ExpandedUpload] = []
             for info in members:
                 if info.flag_bits & 0x1 and not passwords:
-                    raise ImportFormatError("加密压缩包需要填写解压密码")
+                    raise ImportFormatError(f"{info.filename}：加密压缩包需要填写解压密码")
                 if info.flag_bits & 0x1:
                     member_content = None
                     last_error: Exception | None = None
@@ -330,20 +416,24 @@ def expand_upload(filename: str, content: bytes, archive_password: str | None = 
                         try:
                             member_content = archive.read(info, pwd=password)
                             break
-                        except (RuntimeError, NotImplementedError) as exc:
+                        except _ARCHIVE_READ_ERRORS as exc:
                             last_error = exc
                     if member_content is None:
-                        raise ImportFormatError("压缩包解压失败，请检查密码或压缩格式") from last_error
+                        raise ImportFormatError(f"{info.filename}：压缩包解压失败，请检查密码或压缩格式") from last_error
                 else:
-                    member_content = archive.read(info)
+                    try:
+                        member_content = archive.read(info)
+                    except _ARCHIVE_READ_ERRORS as exc:
+                        raise ImportFormatError(f"{info.filename}：压缩包成员解压失败") from exc
                 expanded.append(ExpandedUpload(
                     filename=Path(info.filename).name,
                     content=member_content,
                     original_filename=filename,
                     original_content=content,
+                    member_name=info.filename,
                 ))
             return expanded
-    except zipfile.BadZipFile as exc:
+    except (zipfile.BadZipFile, UnicodeDecodeError) as exc:
         raise ImportFormatError("上传文件不是有效的 ZIP 压缩包") from exc
 
 
@@ -356,3 +446,22 @@ def parse_upload(filename: str, content: bytes, requested_source: str | None = N
         raise ImportFormatError("支付宝账单必须是 .csv")
     parser = parse_wechat_xlsx if source == SOURCE_WECHAT else parse_alipay_csv
     return source, parser(content)
+
+
+def prepare_uploads(uploads: list[tuple[str, bytes]], source: str | None, password: str | None) -> list[PreparedImport]:
+    """Expand and validate the complete request before touching ledger storage."""
+    prepared: list[PreparedImport] = []
+    for filename, content in uploads:
+        try:
+            if not content:
+                raise ImportFormatError("上传文件为空")
+            expanded = expand_upload(filename, content, password)
+        except ImportFormatError as exc:
+            raise ImportFormatError(f"{filename}：{exc}", filename=filename) from exc
+        for upload in expanded:
+            try:
+                platform, rows = parse_upload(upload.filename, upload.content, source)
+            except ImportFormatError as exc:
+                raise ImportFormatError(f"{upload.display_name}：{exc}", filename=filename) from exc
+            prepared.append(PreparedImport(upload, platform, rows))
+    return prepared

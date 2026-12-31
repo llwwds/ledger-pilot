@@ -4,11 +4,13 @@ import App from './App'
 import { NORMALIZED_FILTER_FIELDS } from './transactionFilters'
 
 beforeEach(() => {
+  // The dashboard starts at today's year; keep the 2026 fixtures deterministic.
+  vi.setSystemTime(new Date(2026, 7, 28, 12))
   window.localStorage.clear()
   delete document.documentElement.dataset.theme
   vi.stubGlobal('fetch', vi.fn().mockImplementation((input: string) => Promise.resolve({
     ok: true,
-    json: async () => input.includes('label-catalog') || input.endsWith('/api/rules') ? [] : input.includes('/api/heatmaps') ? ({ year: 2026, expense: [{ date: '2026-01-01', value: 180.32, count: 8 }], income: [{ date: '2026-01-01', value: 2079.96, count: 21 }] }) : ({
+    json: async () => input.includes('label-catalog') || input.endsWith('/api/rules') ? [] : input.includes('/api/transactions/search') ? ({ items: [], total: 0, page: 1, pageSize: 50 }) : input.includes('/api/heatmaps') ? ({ year: 2026, expense: [{ date: '2026-01-01', value: 180.32, count: 8 }], income: [{ date: '2026-01-01', value: 2079.96, count: 21 }] }) : ({
       summary: { income: 12000, expense: 3600, net: 8400 }, trend: [], categories: [], channels: [], distributions: [
         { dimensionId: 'payment', key: 'payment_channel', name: '支付渠道', items: [{ name: '银行卡', value: 12000 }] },
         { dimensionId: 'business', key: 'business_type', name: '业务类型', items: [{ name: '转账', value: 12000 }] },
@@ -19,7 +21,7 @@ beforeEach(() => {
     }),
   })))
 })
-afterEach(() => { cleanup(); window.localStorage.clear(); delete document.documentElement.dataset.theme; document.getElementById('ledger-pilot-hermes-fonts')?.remove() })
+afterEach(() => { cleanup(); vi.useRealTimers(); window.localStorage.clear(); delete document.documentElement.dataset.theme; document.getElementById('ledger-pilot-hermes-fonts')?.remove() })
 
 describe('App', () => {
   it('高级筛选字段注册表完整覆盖清洗后总表 16 个字段', () => {
@@ -53,6 +55,7 @@ describe('App', () => {
       const url = String(input); requests.push(url)
       if (url.includes('/api/label-catalog') || url.endsWith('/api/rules')) return response([])
       if (url.includes('/api/heatmaps')) return response({ year: 2026, expense: [], income: [] })
+      if (url.includes('/api/transactions/search')) return response({ items: [], total: 0, page: 1, pageSize: 50 })
       return response({ summary: { income: 0, expense: 0, net: 0 }, trend: [], categories: [], channels: [], distributions: [], recent: [] })
     }))
 
@@ -139,6 +142,53 @@ describe('App', () => {
     expect(await screen.findByRole('dialog', { name: '输入账单解压密码' })).toBeInTheDocument()
     expect(screen.getByText(/密码只用于本次本地解密，不会保存/)).toBeInTheDocument()
     expect(screen.getByLabelText('解压密码（多份可换行）')).toBeInTheDocument()
+  })
+
+  it('区分完全重复与有差异重复，并可查看和关闭有界核对明细', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: string) => {
+      if (input.endsWith('/api/import')) return response({
+        imported: 4, merged: 1, skipped: 3, identical: 1, conflicted: 2, conflictsTruncated: true,
+        conflicts: [{
+          batchId: 'b1', filename: '账单.zip / test.csv', sourcePlatform: '支付宝',
+          recordNumber: 2, importRecordId: 4, ledgerId: 1,
+          changedFields: ['amount', 'direction'], amount: { existing: '20.00', imported: '50.00' },
+        }],
+      })
+      if (input.includes('/api/transactions/search')) return response({ items: [], total: 0, page: 1, pageSize: 50 })
+      if (input.includes('label-catalog') || input.endsWith('/api/rules')) return response([])
+      if (input.includes('/api/heatmaps')) return response({ year: 2026, expense: [], income: [] })
+      return response({ summary: { income: 0, expense: 0, net: 0 }, trend: [], categories: [], channels: [], distributions: [], recent: [] })
+    }))
+    const { container } = render(<App />)
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['csv'], 'test.csv')] } })
+    expect(await screen.findByText(/完全重复 1 条，有差异重复 2 条/)).toBeInTheDocument()
+    const review = screen.getByRole('region', { name: '导入差异核对' })
+    expect(within(review).getByText(/原总账未覆盖/)).toBeInTheDocument()
+    fireEvent.click(within(review).getByText(/原总账未覆盖/))
+    expect(within(review).getByText('账单.zip / test.csv · 第 2 条流水')).toBeInTheDocument()
+    expect(within(review).getByText('金额：原总账 ¥20.00 / 本次导入 ¥50.00')).toBeInTheDocument()
+    expect(within(review).getByText(/仅展示前 1 条/)).toBeInTheDocument()
+    fireEvent.click(within(review).getByRole('button', { name: '关闭差异核对' }))
+    expect(screen.queryByRole('region', { name: '导入差异核对' })).not.toBeInTheDocument()
+  })
+
+  it('导入格式错误直接显示文件、成员和行号，不误报成功', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: string) => {
+      if (input.endsWith('/api/import')) return Promise.resolve({
+        ok: false, status: 422, json: async () => ({ detail: 'test.csv：第 3 行：金额为空' }),
+      })
+      if (input.includes('/api/transactions/search')) return response({ items: [], total: 0, page: 1, pageSize: 50 })
+      if (input.includes('label-catalog') || input.endsWith('/api/rules')) return response([])
+      if (input.includes('/api/heatmaps')) return response({ year: 2026, expense: [], income: [] })
+      return response({ summary: { income: 0, expense: 0, net: 0 }, trend: [], categories: [], channels: [], distributions: [], recent: [] })
+    }))
+    const { container } = render(<App />)
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['csv'], 'test.csv')] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('test.csv：第 3 行：金额为空')
+    expect(screen.queryByText(/读取 .* 条，新增/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '导入差异核对' })).not.toBeInTheDocument()
   })
 
   it('在应用内弹窗新增根标签，不依赖浏览器 prompt', async () => {
