@@ -181,6 +181,12 @@ main { width: min(1500px, 100%); min-height: 100vh; margin: 0 auto; padding: 0 c
 .status.error { border-color: #d2a19d; background: rgba(248,233,231,.72); }
 .status.error > span { background: var(--red); }
 .status button { margin-left: auto; border: 0; border-bottom: 1px solid; background: none; cursor: pointer; font-size: 11px; }
+.import-review { align-items: flex-start; border-color: var(--line); background: var(--panel); }
+.import-review-content { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.import-review summary { cursor: pointer; font-weight: 600; }
+.import-review ul { margin: 8px 0; padding-left: 18px; }
+.import-review li { margin: 8px 0; }
+.import-review button { flex-shrink: 0; }
 
 .summary-strip { display: grid; grid-template-columns: 1.45fr 1fr 1fr; border: 1px solid var(--ink); background: rgba(245,247,247,.58); box-shadow: 8px 8px 0 rgba(41,59,71,.08); }
 .summary-strip article { min-height: 158px; padding: 28px 30px; border-left: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; }

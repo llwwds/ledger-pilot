@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import and_, delete, func, select, text
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.inspection import inspect
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -25,12 +25,12 @@ from .annotations import (
     save_manual_annotation, seed_label_catalog, sync_rule_suggestions, transaction_assignments,
 )
 from .database import Base, build_engine, build_session_factory
-from .importers import ExpandedUpload, ImportFormatError, NormalizedTransaction, expand_upload, parse_upload
+from .importers import ImportFormatError, NormalizedTransaction, prepare_uploads
 from .models import (
     AuditLog, Label, LabelDimension, ManualDimensionConfirmation, MerchantRule, Transaction,
     TransactionLabelAssignment, utc_now,
 )
-from .services import persist_import, persist_manual_transaction
+from .services import ImportCleanupError, persist_imports, persist_manual_transaction
 from .settings import load_local_settings
 
 
@@ -706,31 +706,28 @@ def create_app(*, database_url: str | None = None, data_root: str | Path | None 
         uploads: list[tuple[str, bytes]] = []
         for upload in files:
             content = await upload.read()
-            if not content:
-                raise HTTPException(status_code=422, detail=f"上传文件为空: {upload.filename or 'upload'}")
             uploads.append((upload.filename or "upload", content))
-        expanded_uploads: list[ExpandedUpload] = []
         try:
-            for filename, content in uploads:
-                expanded_uploads.extend(expand_upload(filename, content, archive_password))
-            for upload in expanded_uploads:
-                parse_upload(upload.filename, upload.content, source_platform)
+            prepared = prepare_uploads(uploads, source_platform, archive_password)
         except ImportFormatError as exc:
-            audit(session, "import_failed", "upload", None, {"filename": filename, "error": str(exc)})
+            audit(session, "import_failed", "upload", None, {"filename": exc.filename, "error": str(exc)})
             session.commit()
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        batches = []
-        imported = merged = skipped = 0
-        for upload in expanded_uploads:
-            batch, inserted, duplicates = persist_import(
-                session, filename=upload.filename, content=upload.content, source_platform=source_platform,
-                data_root=resolved_data_root,
-                original_filename=upload.original_filename, original_content=upload.original_content,
+        try:
+            return persist_imports(session, prepared=prepared, data_root=resolved_data_root)
+        except (OSError, SQLAlchemyError) as exc:
+            detail = (
+                str(exc) if isinstance(exc, ImportCleanupError)
+                else "导入写入失败，本次账单未入账，请检查后重试"
             )
-            imported += batch.row_count; merged += inserted; skipped += duplicates
-            batches.append({"batchId": batch.id, "sourcePlatform": batch.source_platform, "filename": batch.original_filename})
-        return {"batchId": batches[0]["batchId"] if len(batches) == 1 else None, "batches": batches,
-                "imported": imported, "merged": merged, "skipped": skipped}
+            # The storage service rolled back. Record the failure if the
+            # database is writable, without echoing paths or private values.
+            try:
+                audit(session, "import_failed", "upload", None, {"error": detail})
+                session.commit()
+            except SQLAlchemyError:
+                session.rollback()
+            raise HTTPException(status_code=500, detail=detail) from exc
 
     @application.get("/api/label-catalog")
     def get_label_catalog(session: Session = Depends(session_dependency)) -> list[dict]:

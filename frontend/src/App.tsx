@@ -5,7 +5,7 @@ import {
   getAnnotation, getDashboard, getHeatmaps, getLabelCatalog, getRules, importStatements, searchTransactions,
   saveAnnotation, saveBatchAnnotations, updateDimension, updateLabel, updateRule,
 } from './api'
-import type { AnnotationData, DashboardBaseline, DashboardData, DashboardGranularity, DashboardRange, DistributionItem, FilterMode, HeatmapData, HeatmapPoint, LabelDimension, LabelNode, ManualTransactionInput, MerchantRule, Transaction, TransactionFilter, TransactionLabelFilter, TrendPoint } from './types'
+import type { AnnotationData, DashboardBaseline, DashboardData, DashboardGranularity, DashboardRange, DistributionItem, FilterMode, HeatmapData, HeatmapPoint, ImportResult, LabelDimension, LabelNode, ManualTransactionInput, MerchantRule, Transaction, TransactionFilter, TransactionLabelFilter, TrendPoint } from './types'
 import { defaultOperator, emptyFilter, emptyLabelFilter, filterDescription, filterField, labelFilterDescription, NORMALIZED_FILTER_FIELDS, serializeFilter } from './transactionFilters'
 
 const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' })
@@ -23,6 +23,27 @@ const THEME_CHARTS: Record<Theme, { pie: string[]; grid: string; expense: string
   glass: { pie: ['#f0c97a', '#82aee8', '#8ed7bd', '#c19ae8', '#ef8e88', '#8d9ebd'], grid: 'rgba(183, 205, 238, .18)', expense: '#f2c879', expenseFill: 'rgba(242, 200, 121, .18)', income: '#8ed7bd', net: '#c19ae8' },
   xai: { pie: ['#ff7a17', '#ffc285', '#a0c3ec', '#c4b5fd', '#7c3aed', '#8a8f98'], grid: 'rgba(255, 255, 255, .08)', expense: '#ff7a17', expenseFill: 'rgba(255, 122, 23, .16)', income: '#a0c3ec', net: '#c4b5fd' },
   hermes: { pie: ['#c9c9ff', '#00f2f2', '#ddba7d', '#f0949e', '#f27900', '#616191'], grid: 'rgba(242, 242, 242, .16)', expense: '#f0949e', expenseFill: 'rgba(240, 148, 158, .16)', income: '#c9c9ff', net: '#edff45' },
+}
+
+function ImportConflictReview({ result, onClose }: { result: ImportResult; onClose: () => void }) {
+  const conflicts = result.conflicts ?? []
+  const fieldNames = new Map<string, string>(NORMALIZED_FILTER_FIELDS.map((field) => [field.key, field.label]))
+  return <section className="status import-review" aria-label="导入差异核对">
+    <div className="import-review-content">
+      <details>
+        <summary>有 {result.conflicted} 条重复流水的账单内容发生变化，原总账未覆盖</summary>
+        <p>以下仅供核对。每条原件、归一化快照与差异字段均已留存审计。</p>
+        <ul>{conflicts.map((conflict) => <li key={conflict.importRecordId}>
+          <b>{conflict.filename} · 第 {conflict.recordNumber} 条流水</b>
+          <div>{conflict.sourcePlatform} · 总账内部编号 {conflict.ledgerId} · 导入记录 {conflict.importRecordId}</div>
+          <div>差异字段：{conflict.changedFields.map((field) => fieldNames.get(field) ?? field).join('、')}</div>
+          {conflict.amount && <div>金额：原总账 ¥{conflict.amount.existing} / 本次导入 ¥{conflict.amount.imported}</div>}
+        </li>)}</ul>
+        {result.conflictsTruncated && <p>仅展示前 {conflicts.length} 条，全部差异已写入审计记录。</p>}
+      </details>
+    </div>
+    <button type="button" onClick={onClose}>关闭差异核对</button>
+  </section>
 }
 
 function applyHermesFonts(active: boolean) {
@@ -110,6 +131,7 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [importReview, setImportReview] = useState<ImportResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [pendingArchives, setPendingArchives] = useState<File[]>([])
   const [manualEntryOpen, setManualEntryOpen] = useState(false)
@@ -202,9 +224,16 @@ function App() {
 
   async function handleImport(files: File[], archivePassword?: string) {
     if (!files.length) return
-    setBusy(true); setError(''); setNotice('')
-    try { const result = await importStatements(files, archivePassword); setNotice(`读取 ${result.imported} 条，新增 ${result.merged} 条，重复 ${result.skipped} 条已留存审计。`); await Promise.all([loadDashboard(), loadHeatmaps()]) }
-    catch (reason) { report(reason) }
+    setBusy(true); setError(''); setNotice(''); setImportReview(null)
+    try {
+      const result = await importStatements(files, archivePassword)
+      const duplicates = result.conflicted === undefined
+        ? `重复 ${result.skipped} 条已留存审计。`
+        : `完全重复 ${result.identical ?? result.skipped - result.conflicted} 条，有差异重复 ${result.conflicted} 条；均已留存审计，未覆盖原流水。`
+      setNotice(`读取 ${result.imported} 条，新增 ${result.merged} 条，${duplicates}`)
+      if (result.conflicted) setImportReview(result)
+      await Promise.all([loadDashboard(), loadHeatmaps()])
+    } catch (reason) { report(reason) }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
   }
 
@@ -248,6 +277,8 @@ function App() {
     </header>
 
     {(notice || error) && <div className={error ? 'status error' : 'status success'} role={error ? 'alert' : 'status'}><span>{error ? '!' : '✓'}</span>{error || notice}<button onClick={() => { setError(''); setNotice('') }}>关闭</button></div>}
+
+    {importReview && <ImportConflictReview result={importReview} onClose={() => setImportReview(null)} />}
 
     <input ref={fileRef} className="sr-only" type="file" multiple accept=".csv,.xlsx,.zip" onChange={(event) => { const files = [...(event.target.files ?? [])]; if (files.some((file) => file.name.toLowerCase().endsWith('.zip'))) setPendingArchives(files); else void handleImport(files) }} />
     {view === 'dashboard' && <Dashboard
