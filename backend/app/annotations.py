@@ -37,6 +37,14 @@ BUILTIN_LABELS = {
 }
 
 
+def category_dimension_key(direction: str) -> str | None:
+    return {"收入": "income_category", "支出": "expense_category"}.get(direction)
+
+
+def dimension_applies_to_direction(key: str, direction: str) -> bool:
+    return key not in {"income_category", "expense_category"} or key == category_dimension_key(direction)
+
+
 def normalize_exact(value: str) -> str:
     return unicodedata.normalize("NFKC", value).strip().casefold()
 
@@ -145,10 +153,9 @@ def _matched_rule(session: Session, transaction: Transaction) -> MerchantRule | 
 
 def _builtin_suggestions(session: Session, transaction: Transaction) -> list[int]:
     candidates: list[tuple[str, str | None]] = [("payment_channel", transaction.payment_channel)]
-    if transaction.direction == "收入":
-        candidates.append(("income_category", transaction.source_category))
-    else:
-        candidates.append(("expense_category", transaction.source_category))
+    category_key = category_dimension_key(transaction.direction)
+    if category_key is not None:
+        candidates.append((category_key, transaction.source_category))
 
     type_text = f"{transaction.transaction_type or ''} {transaction.status_category or ''}"
     business_type = "退款" if "退款" in type_text else "转账" if "转账" in type_text else "消费"
@@ -182,10 +189,10 @@ def sync_rule_suggestions(session: Session, transaction: Transaction) -> tuple[l
                 Label.id.in_(raw_matched_ids), Label.enabled.is_(True), LabelDimension.enabled.is_(True)
             )
         ).all() if raw_matched_ids else []
-        matched_ids = [label_id for label_id, _, key in matched_rows if not (
-            (key == "income_category" and transaction.direction != "收入")
-            or (key == "expense_category" and transaction.direction != "支出")
-        )]
+        matched_ids = [
+            label_id for label_id, _, key in matched_rows
+            if dimension_applies_to_direction(key, transaction.direction)
+        ]
         matched_dimensions = {dimension_id for label_id, dimension_id, _ in matched_rows if label_id in matched_ids}
         if matched_dimensions:
             builtin_dimensions = dict(session.execute(
@@ -269,10 +276,8 @@ def save_manual_annotation(
         dimension = dimensions[label.dimension_id]
         if dimension.selection_mode == "single" and len(grouped[label.dimension_id]) > 1:
             raise ValueError(f"{dimension.name}只能选择一个标签")
-        if dimension.key == "income_category" and transaction.direction != "收入":
-            raise ValueError("支出流水不能选择收入分类")
-        if dimension.key == "expense_category" and transaction.direction != "支出":
-            raise ValueError("收入流水不能选择支出分类")
+        if not dimension_applies_to_direction(dimension.key, transaction.direction):
+            raise ValueError(f"当前收支方向不能选择{dimension.name}")
 
     before = transaction_assignments(session, transaction)["manual"]
     session.execute(delete(TransactionLabelAssignment).where(
@@ -291,9 +296,7 @@ def save_manual_annotation(
         LabelDimension.enabled.is_(True)
     )))
     for dimension in applicable_dimensions:
-        if dimension.key == "income_category" and transaction.direction != "收入":
-            continue
-        if dimension.key == "expense_category" and transaction.direction != "支出":
+        if not dimension_applies_to_direction(dimension.key, transaction.direction):
             continue
         session.add(ManualDimensionConfirmation(
             transaction_id=transaction.id, dimension_id=dimension.id
